@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# OS
+.DS_Store
+
+# Scraped/generated data (see go_go_gazette/config.py DATA_DIR)
+/data/
+*.pdf
+*.xlsx
+*.xls
+*.csv
+*.json
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
