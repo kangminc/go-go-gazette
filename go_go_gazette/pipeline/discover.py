@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import sqlite3
+import sys
 
 import httpx
 
@@ -92,10 +93,21 @@ def sync(
     limit: int | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
+    force: bool = False,
 ) -> int:
-    pending = db.get_issues_pending_discovery(conn, limit=limit, start_date=start_date, end_date=end_date)
+    pending = db.get_issues_for_discovery(
+        conn, limit=limit, start_date=start_date, end_date=end_date, force=force
+    )
+    total_dates = len(pending)
     total_documents = 0
-    for issue in pending:
+    for processed, issue in enumerate(pending, start=1):
         total_documents += discover_date(conn, client, ebook_no=issue["ebook_no"], ebook_date=issue["ebook_date"])
         conn.commit()
+        if processed % 50 == 0 or processed == total_dates:
+            print(
+                f"[discover] {processed}/{total_dates} dates, {total_documents} documents so far "
+                f"(last: {issue['ebook_date']})",
+                file=sys.stderr,
+                flush=True,
+            )
     return total_documents

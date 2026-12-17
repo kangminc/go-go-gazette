@@ -28,11 +28,13 @@ CREATE TABLE IF NOT EXISTS documents (
     category_name TEXT,
     subject TEXT,
     organ_name TEXT,
+    laword_nm TEXT,
     regdate TEXT,
     page_no TEXT,
     page_url TEXT,
     pdf_url TEXT,
     file_size TEXT,
+    raw_json TEXT,
     pdf_local_path TEXT,
     download_status TEXT NOT NULL DEFAULT 'pending',
     download_attempts INTEGER NOT NULL DEFAULT 0,
@@ -61,8 +63,16 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, column_type: str) -> None:
+    existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in existing:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    _ensure_column(conn, "documents", "laword_nm", "TEXT")
+    _ensure_column(conn, "documents", "raw_json", "TEXT")
     conn.commit()
 
 
@@ -106,14 +116,15 @@ def mark_issue_documents_fetched(conn: sqlite3.Connection, *, ebook_no: int, ebo
     )
 
 
-def get_issues_pending_discovery(
+def get_issues_for_discovery(
     conn: sqlite3.Connection,
     limit: int | None = None,
     *,
     start_date: str | None = None,
     end_date: str | None = None,
+    force: bool = False,
 ) -> list[sqlite3.Row]:
-    clauses = ["documents_fetched = 0"]
+    clauses = [] if force else ["documents_fetched = 0"]
     params: list[Any] = []
 
     if start_date is not None:
@@ -123,7 +134,10 @@ def get_issues_pending_discovery(
         clauses.append("ebook_date <= ?")
         params.append(end_date)
 
-    query = f"SELECT * FROM issues WHERE {' AND '.join(clauses)} ORDER BY ebook_date"
+    query = "SELECT * FROM issues"
+    if clauses:
+        query += f" WHERE {' AND '.join(clauses)}"
+    query += " ORDER BY ebook_date"
     if limit is not None:
         query += f" LIMIT {int(limit)}"
     return conn.execute(query, params).fetchall()
@@ -139,22 +153,26 @@ def upsert_document(conn: sqlite3.Connection, document: dict[str, Any]) -> None:
         """
         INSERT INTO documents (
             search_key, ebook_no, ebook_gubun, category_order, category_name,
-            subject, organ_name, regdate, page_no, page_url, pdf_url, file_size, discovered_at
+            subject, organ_name, laword_nm, regdate, page_no, page_url, pdf_url,
+            file_size, raw_json, discovered_at
         )
         VALUES (
             :search_key, :ebook_no, :ebook_gubun, :category_order, :category_name,
-            :subject, :organ_name, :regdate, :page_no, :page_url, :pdf_url, :file_size, :discovered_at
+            :subject, :organ_name, :laword_nm, :regdate, :page_no, :page_url, :pdf_url,
+            :file_size, :raw_json, :discovered_at
         )
         ON CONFLICT (search_key) DO UPDATE SET
             category_order = excluded.category_order,
             category_name = excluded.category_name,
             subject = excluded.subject,
             organ_name = excluded.organ_name,
+            laword_nm = excluded.laword_nm,
             regdate = excluded.regdate,
             page_no = excluded.page_no,
             page_url = excluded.page_url,
             pdf_url = excluded.pdf_url,
-            file_size = excluded.file_size
+            file_size = excluded.file_size,
+            raw_json = excluded.raw_json
         """,
         document,
     )

@@ -27,6 +27,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_discover.add_argument("--limit", type=int, default=None, help="처리할 발행일 수 제한")
     p_discover.add_argument("--start-date", default=None, help="YYYYMMDD")
     p_discover.add_argument("--end-date", default=None, help="YYYYMMDD")
+    p_discover.add_argument(
+        "--force",
+        action="store_true",
+        help="이미 목차를 수집한 날짜도 다시 확인 (당일/최근 며칠 재확인용, --start-date/--end-date와 함께 사용)",
+    )
 
     p_download = sub.add_parser("download", help="문서 PDF 다운로드")
     _add_db_arg(p_download)
@@ -96,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
                     limit=args.limit,
                     start_date=args.start_date,
                     end_date=args.end_date,
+                    force=args.force,
                 )
                 print(f"문서 {new_documents}건 수집", file=sys.stderr)
             elif args.command == "download":

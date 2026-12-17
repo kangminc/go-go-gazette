@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any, Iterator
 from urllib.parse import urljoin
 
@@ -73,11 +74,13 @@ def normalize_document_item(
         "category_name": item.get("stored_category_name"),
         "subject": item.get("stored_field_subject"),
         "organ_name": item.get("stored_organ_nm"),
+        "laword_nm": item.get("stored_laword_nm"),
         "regdate": item.get("keyword_field_regdate"),
         "page_no": item.get("stored_page"),
         "page_url": urljoin(BASE_URL, page_url_path) if page_url_path else None,
         "pdf_url": urljoin(BASE_URL, pdf_url_path) if pdf_url_path else None,
         "file_size": item.get("stored_file_size"),
+        "raw_json": json.dumps(item, ensure_ascii=False),
         "discovered_at": discovered_at,
     }
 
